@@ -1,0 +1,117 @@
+# application.yml
+server:
+  port: 0
+  servlet:
+    context-path: /
+  tomcat:
+    uri-encoding: UTF-8
+    connection-timeout: 5000ms
+
+spring:
+  application:
+    name: intelligent-car
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
+    encoding:
+      charset: UTF-8
+      enabled: true
+      force: true
+  web:
+    resources:
+      static-locations: classpath:/static/
+      cache:
+        cachecontrol:
+          max-age: 3600
+      chain:
+        strategy:
+          content:
+            enabled: true
+            paths: /**
+  devtools:
+    restart:
+      enabled: true
+    livereload:
+      enabled: true
+  main:
+    banner-mode: console
+    log-startup-info: true
+    allow-bean-definition-overriding: true
+  security:
+    enabled: false
+  mvc:
+    static-path-pattern: /**
+
+
+
+# 日志配置
+logging:
+  charset:
+    console: UTF-8
+    file: UTF-8
+  file:
+    name: logs/intelligent-car.log
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+    file: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+  level:
+    root: INFO
+    org.springframework: WARN
+    com.intelligentcar: INFO
+    com.intelligentcar.service.CarHardwareService: DEBUG  # 改为DEBUG以便调试
+    com.intelligentcar.websocket: INFO
+    com.intelligentcar.scheduler: DEBUG  # 改为DEBUG以便调试
+    com.intelligentcar.controller: INFO
+    com.intelligentcar.config: INFO
+
+# 硬件配置（模拟模式）
+car:
+  hardware:
+    enabled: false          # 禁用真实硬件连接
+    simulated: true         # 启用模拟模式
+    auto-reconnect: false   # 禁用自动重连
+    auto-connect: false     # 禁用自动连接
+    host: 192.168.4.1       # 这个IP在模拟模式下不会实际连接
+    websocket-port: 82
+    video-port: 81
+    command-port: 8080
+    websocket-endpoint: /ws/car
+    websocket-reconnect-interval: 5000
+    heartbeat-interval: 10000
+    timeout: 10000
+    command-timeout: 3000
+    max-retry-count: 3
+    skip-stm32: true
+    max-motor-speed: 255
+    min-motor-speed: 0
+    default-speed: 150
+    turn-speed-ratio: 0.7
+  video:
+    enabled: false
+    stream-url: http://192.168.4.1:81/stream
+    snapshot-url: http://192.168.4.1:80/capture
+    recordings-dir: ./recordings
+  sensors:
+    update-interval: 1000
+    ultrasonic:
+      enabled: true
+      threshold: 30
+    imu:
+      enabled: true
+    battery-monitor:
+      enabled: true
+  safety:
+    emergency-stop-enabled: true
+    min-safe-distance: 15
+    auto-braking-enabled: true
+    obstacle-alert-distance: 30
+
+# WebSocket配置
+websocket:
+  allowed-origins: "*"
+  buffer:
+    size: 8192
+
+# 调试配置
+debug: false

@@ -5,236 +5,261 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>智能小车控制平台</title>
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-  <!-- 引入我们完整的控制JS -->
+  <link rel="stylesheet" href="/css/style.css">
   <script src="/js/control.js" defer></script>
-  <style>
-    /* 可以在这里添加一些额外的自定义样式 */
-    .control-panel {
-      margin-top: 20px;
-    }
-    .sensor-data {
-      margin-top: 20px;
-      padding: 15px;
-      background-color: #f8f9fa;
-      border-radius: 8px;
-    }
-
-    /* 视频流样式 */
-    .video-container {
-      position: relative;
-      width: 100%;
-      height: 400px;
-      background-color: #000;
-      border-radius: 8px;
-      overflow: hidden;
-      margin-bottom: 15px;
-    }
-
-    #videoStream {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-    }
-
-    .video-placeholder {
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-direction: column;
-      color: #666;
-      background-color: #111;
-    }
-
-    .video-controls {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      margin-bottom: 15px;
-      align-items: center;
-    }
-
-    .camera-controls {
-      display: flex;
-      gap: 5px;
-      flex-wrap: wrap;
-    }
-
-    .stream-stats {
-      font-family: monospace;
-      font-size: 14px;
-      color: #007bff;
-      padding: 5px 10px;
-      background-color: #f8f9fa;
-      border-radius: 4px;
-    }
-  </style>
 </head>
 <body>
-<div class="container mt-5">
-  <h1 class="text-center">智能小车控制平台</h1>
+<div class="container">
+  <!-- 头部 -->
+  <div class="header">
+    <h1>智能小车控制平台</h1>
+    <p>集成实时图传、动态避障与遥控的智能小车系统</p>
+  </div>
 
-  <!-- 视频流区域 -->
-  <div class="card mt-4">
-    <div class="card-header d-flex justify-content-between align-items-center">
-      <h5>实时视频流</h5>
-      <div>
-        <span id="stream-status" class="stream-status disconnected">未连接</span>
-        <span class="ms-2" id="stream-stats" class="stream-stats">FPS: -- | 分辨率: -- | 延迟: --ms</span>
-      </div>
+  <!-- 状态栏 -->
+  <div class="status-bar">
+    <div class="status-item">
+      <span class="status-icon">📡</span>
+      <span id="connection-status">正在连接...</span>
     </div>
-    <div class="card-body">
+    <div class="status-item">
+        <span class="status-icon">🎮</span>
+        <span id="simulation-status" style="color: #FF9800;">模拟模式</span>
+    </div>
+    <div class="status-item">
+      <span class="status-icon">🔌</span>
+      <span id="hardware-connection-status">硬件未连接</span>
+    </div>
+    <div class="status-item">
+      <span class="status-icon">🔋</span>
+      <span id="battery-level">电池: 100%</span>
+    </div>
+    <div class="status-item">
+      <span class="status-icon">⚡</span>
+      <span id="current-speed">速度: 0</span>
+    </div>
+  </div>
+
+  <div class="main-content">
+    <!-- 视频流区域 -->
+    <div class="video-section">
       <div class="video-container">
         <img id="videoStream" src="" alt="实时视频流" style="display: none;">
         <div id="video-placeholder" class="video-placeholder">
-          <p>点击下方按钮开始连接视频流</p>
-          <p class="text-muted small">模拟视频流演示</p>
+          <div style="text-align: center;">
+            <div style="font-size: 3em; margin-bottom: 10px;">🎥</div>
+            <p>视频流未连接</p>
+            <p style="color: #888; font-size: 0.9em;">点击下方按钮开始连接视频流</p>
+          </div>
         </div>
       </div>
-
       <div class="video-controls">
-        <div class="d-flex flex-wrap gap-2">
-          <button class="btn btn-primary btn-sm" id="btn-stream-start">开始MJPEG流</button>
-          <button class="btn btn-secondary btn-sm" id="btn-stream-ws">开始WebSocket流</button>
-          <button class="btn btn-danger btn-sm" id="btn-stream-stop">停止视频流</button>
+        <div class="stream-controls">
+          <span id="stream-status" class="stream-status disconnected">未连接</span>
+          <div class="stream-stats" id="stream-stats">FPS: -- | 分辨率: -- | 延迟: --ms</div>
         </div>
-
-        <div class="camera-controls ms-3">
-          <span class="me-2">摄像头控制:</span>
-          <button class="btn btn-outline-secondary btn-sm" id="btn-camera-up">⬆️</button>
-          <button class="btn btn-outline-secondary btn-sm" id="btn-camera-down">⬇️</button>
-          <button class="btn btn-outline-secondary btn-sm" id="btn-camera-left">⬅️</button>
-          <button class="btn btn-outline-secondary btn-sm" id="btn-camera-right">➡️</button>
-          <button class="btn btn-outline-secondary btn-sm" id="btn-camera-center">⏺️</button>
+        <div class="camera-controls">
+          <span style="color: #ccc; margin-right: 10px;">摄像头控制:</span>
+          <button id="btn-camera-up">⬆️ 上</button>
+          <button id="btn-camera-down">⬇️ 下</button>
+          <button id="btn-camera-left">⬅️ 左</button>
+          <button id="btn-camera-right">➡️ 右</button>
+          <button id="btn-camera-center">⏺️ 中</button>
         </div>
       </div>
     </div>
-  </div>
 
-  <!-- 图片模拟显示区域 -->
-  <div class="card mt-4">
-    <div class="card-header">
-      <h5>小车状态模拟视图</h5>
-    </div>
-    <div class="card-body text-center">
-      <!-- 状态图片 -->
-      <img id="carStatusImage" src="/img/car_stop.png" alt="小车状态"
-           title="小车当前状态"
-           style="max-width: 80%; border-radius: 10px; transition: opacity 0.3s;">
-      <p class="mt-2 text-muted" id="car-direction">状态: 停止</p>
-    </div>
-  </div>
+    <!-- 硬件控制面板（新增） -->
+    <div class="hardware-control-panel">
+      <h3>硬件控制</h3>
 
-  <!-- 控制面板 -->
-  <div class="card mt-4">
-    <div class="card-header">
-      <h5>控制面板</h5>
-    </div>
-    <div class="card-body text-center">
-      <div class="btn-group mb-3" role="group" aria-label="方向控制">
-        <!-- 按钮添加了ID，用于control.js绑定事件 -->
-        <button type="button" class="btn btn-success" id="btn-forward">前进</button>
-        <button type="button" class="btn btn-warning" id="btn-left">左转</button>
-        <button type="button" class="btn btn-danger" id="btn-stop">停止</button>
-        <button type="button" class="btn btn-warning" id="btn-right">右转</button>
-        <button type="button" class="btn btn-success" id="btn-backward">后退</button>
+      <!-- 硬件连接状态 -->
+      <div class="hardware-status-container">
+        <span class="hardware-status-indicator disconnected" id="hardware-status-indicator"></span>
+        <div style="flex: 1;">
+          <div style="font-weight: bold; margin-bottom: 5px;">ESP32-S3 智能小车</div>
+          <div id="hardware-stats" style="font-size: 0.9em; color: #666;">等待连接...</div>
+        </div>
       </div>
 
-      <div class="mb-3">
-        <button type="button" class="btn btn-outline-danger" id="btn-emergency">紧急停止</button>
+      <!-- 传感器数据显示 -->
+      <div class="sensor-display-grid">
+        <div class="sensor-display-item" id="sensor-front">
+          <div class="sensor-display-label">前方距离</div>
+          <div class="sensor-display-value">-- cm</div>
+        </div>
+        <div class="sensor-display-item" id="sensor-left">
+          <div class="sensor-display-label">左侧距离</div>
+          <div class="sensor-display-value">-- cm</div>
+        </div>
+        <div class="sensor-display-item" id="sensor-right">
+          <div class="sensor-display-label">右侧距离</div>
+          <div class="sensor-display-value">-- cm</div>
+        </div>
+        <div class="sensor-display-item" id="sensor-battery">
+          <div class="sensor-display-label">电池电量</div>
+          <div class="sensor-display-value">-- %</div>
+        </div>
       </div>
 
-      <!-- 速度控制 -->
-      <div class="speed-control mt-3">
-        <label for="speed-slider" class="form-label">速度控制: <span id="speed-value">0</span>%</label>
-        <input type="range" class="form-range" id="speed-slider" min="0" max="100" value="0">
+      <!-- 硬件控制按钮 -->
+      <div class="hardware-control-buttons">
+        <button class="hardware-button connect" id="btn-connect-hardware">
+          <span style="font-size: 1.2em;">🔗</span> 连接硬件
+        </button>
+        <button class="hardware-button disconnect" id="btn-disconnect-hardware">
+          <span style="font-size: 1.2em;">🔌</span> 断开连接
+        </button>
+        <button class="hardware-button reconnect" id="btn-reconnect-hardware">
+          <span style="font-size: 1.2em;">🔄</span> 重新连接
+        </button>
+        <button class="hardware-button info" id="btn-get-hardware-info">
+          <span style="font-size: 1.2em;">ℹ️</span> 硬件信息
+        </button>
+      </div>
+
+      <!-- 视频流控制 -->
+      <div style="margin-top: 15px;">
+        <button class="control-btn" id="btn-stream-start" style="background-color: #3498db;">
+          🎥 开始视频流
+        </button>
+        <button class="control-btn" id="btn-stream-stop" style="background-color: #e74c3c;">
+          ⏹️ 停止视频流
+        </button>
       </div>
     </div>
-  </div>
 
-  <!-- 传感器数据显示 -->
-  <div class="sensor-data">
-    <h5>传感器数据</h5>
-    <div class="row">
-      <div class="col-md-4">
-        <div class="card">
-          <div class="card-body">
-            <h6 class="card-subtitle mb-2 text-muted">前方距离</h6>
-            <p class="card-text display-6" id="distance-front">--</p>
-            <small class="text-muted">厘米</small>
+    <div class="control-section">
+      <!-- 控制面板 -->
+      <div class="control-panel">
+        <div class="control-title">运动控制</div>
+
+        <!-- 小车状态图片 -->
+        <div style="text-align: center; margin-bottom: 20px;">
+          <img id="carStatusImage" src="/img/car_stop.png" alt="小车状态"
+               style="max-width: 150px; border-radius: 10px; transition: opacity 0.3s;">
+          <p style="margin-top: 10px; color: #666;" id="car-direction">状态: 停止</p>
+        </div>
+
+        <!-- 方向控制 -->
+        <div class="direction-control">
+          <button class="control-btn btn-forward" id="btn-forward">前进</button>
+          <button class="control-btn btn-left" id="btn-left">左转</button>
+          <button class="control-btn btn-stop" id="btn-stop">停止</button>
+          <button class="control-btn btn-right" id="btn-right">右转</button>
+          <button class="control-btn btn-backward" id="btn-backward">后退</button>
+        </div>
+
+        <!-- 速度控制 -->
+        <div class="speed-control">
+          <div class="slider-container">
+            <label>速度控制:</label>
+            <input type="range" class="speed-slider" id="speed-slider" min="0" max="100" value="0">
+            <span class="speed-value" id="speed-value">0%</span>
           </div>
         </div>
-      </div>
-      <div class="col-md-4">
-        <div class="card">
-          <div class="card-body">
-            <h6 class="card-subtitle mb-2 text-muted">左侧距离</h6>
-            <p class="card-text display-6" id="distance-left">--</p>
-            <small class="text-muted">厘米</small>
-          </div>
-        </div>
-      </div>
-      <div class="col-md-4">
-        <div class="card">
-          <div class="card-body">
-            <h6 class="card-subtitle mb-2 text-muted">右侧距离</h6>
-            <p class="card-text display-6" id="distance-right">--</p>
-            <small class="text-muted">厘米</small>
-          </div>
-        </div>
-      </div>
-    </div>
 
-    <div class="row mt-3">
-      <div class="col-md-6">
-        <div class="card">
-          <div class="card-body">
-            <h6 class="card-subtitle mb-2 text-muted">电池电量</h6>
-            <div class="progress" style="height: 25px;">
-              <div id="battery-indicator" class="progress-bar" role="progressbar"
-                   style="width: 100%;" aria-valuenow="100" aria-valuemin="0" aria-valuemax="100">
-                100%
-              </div>
+        <!-- 紧急停止 -->
+        <div style="text-align: center; margin-top: 20px;">
+          <button class="control-btn" id="btn-emergency" style="background-color: #e74c3c; width: 100%;">
+            🚨 紧急停止
+          </button>
+        </div>
+      </div>
+
+      <!-- 传感器面板 -->
+      <div class="sensor-panel">
+        <div class="control-title">传感器数据</div>
+        <div class="sensor-grid">
+          <div class="sensor-item">
+            <div class="sensor-label">前方距离</div>
+            <div class="sensor-value" id="distance-front">--</div>
+            <div class="sensor-unit">厘米</div>
+          </div>
+          <div class="sensor-item">
+            <div class="sensor-label">左侧距离</div>
+            <div class="sensor-value" id="distance-left">--</div>
+            <div class="sensor-unit">厘米</div>
+          </div>
+          <div class="sensor-item">
+            <div class="sensor-label">右侧距离</div>
+            <div class="sensor-value" id="distance-right">--</div>
+            <div class="sensor-unit">厘米</div>
+          </div>
+        </div>
+
+        <!-- 电池指示器 -->
+        <div style="margin-top: 20px;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+            <span>电池电量</span>
+            <span id="battery-percent">--%</span>
+          </div>
+          <div style="height: 20px; background-color: #eee; border-radius: 10px; overflow: hidden;">
+            <div id="battery-indicator" style="height: 100%; width: 100%; background-color: #2ecc71; transition: width 0.5s ease;">
             </div>
-            <small class="text-muted" id="battery-level">100%</small>
           </div>
         </div>
-      </div>
-      <div class="col-md-6">
-        <div class="card">
-          <div class="card-body">
-            <h6 class="card-subtitle mb-2 text-muted">当前速度</h6>
-            <p class="card-text display-6" id="current-speed">0</p>
-            <small class="text-muted">单位</small>
-          </div>
+
+        <!-- 速度显示 -->
+        <div style="margin-top: 20px; text-align: center;">
+          <div class="sensor-label">当前速度</div>
+          <div class="sensor-value" style="font-size: 2em;" id="speed-display">0</div>
+          <div class="sensor-unit">cm/s</div>
         </div>
       </div>
     </div>
   </div>
-
-  <!-- 连接状态 -->
-  <div class="mt-4">
-    <div class="alert alert-info" role="alert">
-      连接状态: <span id="connection-status" class="fw-bold">正在连接...</span>
-    </div>
-  </div>
-
-  <!-- 通知容器 -->
-  <div id="notification-container"></div>
 </div>
 
-<!-- 移除所有旧的内联JavaScript，功能已全部移至control.js -->
-<!-- 只保留一个简单的页面加载检查 -->
+<!-- 障碍物警告（默认隐藏） -->
+<div id="obstacle-warning" class="obstacle-warning">
+  <div style="font-size: 2em; margin-bottom: 10px;">⚠️</div>
+  <div id="obstacle-warning-text">检测到障碍物！</div>
+  <div id="obstacle-distance" style="font-size: 0.8em; margin-top: 10px;"></div>
+</div>
+
+<!-- 通知容器 -->
+<div id="notification-container"></div>
+
 <script>
-  // 简单检查页面元素和JS是否加载
+  // 页面加载完成后添加一些样式
   document.addEventListener('DOMContentLoaded', function() {
-    console.log('智能小车控制页面已加载');
-    // 这里不再初始化，因为control.js中的DOMContentLoaded监听器会处理
+    console.log('智能小车控制平台已加载');
+
+    // 添加键盘快捷键提示
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'F1' || (e.ctrlKey && e.key === 'h')) {
+        e.preventDefault();
+        alert('键盘控制说明：\n\n' +
+                'W / ↑ 键：前进\n' +
+                'S / ↓ 键：后退\n' +
+                'A / ← 键：左转\n' +
+                'D / → 键：右转\n' +
+                '空格键：停止\n' +
+                'ESC 键：紧急停止\n\n' +
+                'F1 或 Ctrl+H：显示此帮助');
+      }
+    });
+
+    // 检查是否缺少元素
+    const requiredElements = [
+      'carStatusImage', 'videoStream', 'connection-status',
+      'btn-forward', 'btn-backward', 'btn-left', 'btn-right',
+      'btn-stop', 'btn-emergency'
+    ];
+
+    let missingElements = [];
+    requiredElements.forEach(id => {
+      if (!document.getElementById(id)) {
+        missingElements.push(id);
+      }
+    });
+
+    if (missingElements.length > 0) {
+      console.warn('缺少必要的HTML元素：', missingElements);
+    } else {
+      console.log('所有必要的HTML元素都已就绪');
+    }
   });
 </script>
 </body>

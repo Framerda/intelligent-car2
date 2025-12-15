@@ -1,4 +1,3 @@
-// src/main/java/com/intelligentcar/service/CarControlService.java
 package com.intelligentcar.service;
 
 import org.springframework.stereotype.Service;
@@ -8,6 +7,7 @@ import org.springframework.web.socket.WebSocketSession;
 import com.intelligentcar.model.CarStatus;
 import com.intelligentcar.websocket.CarCommandHandler;
 import com.intelligentcar.model.ControlCommand;
+import com.intelligentcar.model.HardwareCommand;
 
 import java.io.IOException;
 import java.time.LocalDateTime;
@@ -22,7 +22,10 @@ public class CarControlService {
     private boolean isConnected = false;
     private LocalDateTime lastConnectionTime;
 
-    public CarControlService() {
+    // 新增：注入CarHardwareService
+    private final CarHardwareService carHardwareService;
+
+    public CarControlService(CarHardwareService carHardwareService) {
         // 初始化小车状态
         this.currentStatus = new CarStatus();
         this.currentStatus.setSpeed(0);
@@ -32,6 +35,9 @@ public class CarControlService {
         this.currentStatus.setRightDistance(0);
         this.currentStatus.setBatteryLevel(100);
         this.currentStatus.setTimestamp(LocalDateTime.now());
+
+        // 注入硬件服务
+        this.carHardwareService = carHardwareService;
     }
 
     /**
@@ -64,7 +70,17 @@ public class CarControlService {
         // 更新小车状态
         updateCarStatus(controlCommand);
 
-        // 通过WebSocket发送给所有连接的客户端（包括硬件）
+        // =============== 新增：发送指令到硬件 ===============
+        HardwareCommand hardwareCommand = convertToHardwareCommand(controlCommand);
+        if (hardwareCommand != null) {
+            boolean hardwareResult = carHardwareService.sendCommand(hardwareCommand);
+
+            if (!hardwareResult) {
+                System.err.println("警告：发送指令到硬件失败: " + command);
+            }
+        }
+
+        // 通过WebSocket发送给所有连接的客户端
         sendCommandToAll(controlCommand);
     }
 
@@ -79,7 +95,15 @@ public class CarControlService {
         currentStatus.setSpeed(0);
         currentStatus.setDirection("STOP");
 
-        // 发送紧急停止命令
+        // =============== 新增：发送紧急停止指令到硬件 ===============
+        HardwareCommand hardwareEmergencyCommand = HardwareCommand.createEmergencyStopCommand();
+        boolean hardwareResult = carHardwareService.sendCommand(hardwareEmergencyCommand);
+
+        if (!hardwareResult) {
+            System.err.println("警告：发送紧急停止指令到硬件失败");
+        }
+
+        // 发送紧急停止命令给前端
         sendCommandToAll(emergencyCommand);
     }
 
@@ -108,11 +132,88 @@ public class CarControlService {
                 break;
             case "SPEED":
                 if (command.getValue() != null) {
-                    currentStatus.setSpeed(Integer.parseInt(command.getValue()));
+                    try {
+                        int speedValue = Integer.parseInt(command.getValue());
+                        currentStatus.setSpeed(speedValue);
+
+                        // =============== 新增：发送速度指令到硬件 ===============
+                        HardwareCommand speedCommand = HardwareCommand.createSpeedCommand(speedValue);
+                        carHardwareService.sendCommand(speedCommand);
+                    } catch (NumberFormatException e) {
+                        System.err.println("速度值格式错误: " + command.getValue());
+                    }
+                }
+                break;
+            // =============== 新增：摄像头控制 ===============
+            case "CAMERA":
+                if (command.getValue() != null) {
+                    HardwareCommand cameraCommand = HardwareCommand.createCameraCommand(command.getValue());
+                    carHardwareService.sendCommand(cameraCommand);
                 }
                 break;
         }
         currentStatus.setTimestamp(LocalDateTime.now());
+    }
+
+    /**
+     * 将ControlCommand转换为HardwareCommand
+     */
+    private HardwareCommand convertToHardwareCommand(ControlCommand controlCommand) {
+        String commandType = controlCommand.getCommand().toUpperCase();
+        String value = controlCommand.getValue();
+
+        switch (commandType) {
+            case "FORWARD":
+                // 前进时左右电机速度相同
+                return HardwareCommand.createMotorCommand("FORWARD", 150, 150);
+
+            case "BACKWARD":
+                // 后退时左右电机速度相同
+                return HardwareCommand.createMotorCommand("BACKWARD", 150, 150);
+
+            case "LEFT":
+                // 左转：右电机快，左电机慢或反向
+                return HardwareCommand.createMotorCommand("TURN_LEFT", 100, 200);
+
+            case "RIGHT":
+                // 右转：左电机快，右电机慢或反向
+                return HardwareCommand.createMotorCommand("TURN_RIGHT", 200, 100);
+
+            case "STOP":
+                return HardwareCommand.createMotorCommand("STOP", 0, 0);
+
+            case "SPEED":
+                if (value != null) {
+                    try {
+                        int speed = Integer.parseInt(value);
+                        // 设置左右电机速度
+                        return HardwareCommand.builder()
+                                .type("MOTOR_CONTROL")
+                                .action("SET_SPEED")
+                                .leftSpeed(speed)
+                                .rightSpeed(speed)
+                                .commandId("SPEED_" + System.currentTimeMillis())
+                                .timestamp(LocalDateTime.now())
+                                .build();
+                    } catch (NumberFormatException e) {
+                        System.err.println("速度值格式错误: " + value);
+                    }
+                }
+                return null;
+
+            case "EMERGENCY_STOP":
+                return HardwareCommand.createEmergencyStopCommand();
+
+            default:
+                // 其他指令类型
+                return HardwareCommand.builder()
+                        .type("CUSTOM")
+                        .action(commandType)
+                        .value(value != null ? Integer.parseInt(value) : null)
+                        .commandId("CMD_" + System.currentTimeMillis())
+                        .timestamp(LocalDateTime.now())
+                        .build();
+        }
     }
 
     /**
@@ -135,6 +236,20 @@ public class CarControlService {
      * 获取当前状态
      */
     public CarStatus getCurrentStatus() {
+        // =============== 新增：从硬件服务获取最新传感器数据 ===============
+        if (carHardwareService != null) {
+            com.intelligentcar.model.CarSensorData sensorData = carHardwareService.getLastSensorData();
+            if (sensorData != null) {
+                // 更新传感器数据到CarStatus
+                currentStatus.setFrontDistance(sensorData.getFrontDistance().intValue());
+                currentStatus.setLeftDistance(sensorData.getLeftDistance().intValue());
+                currentStatus.setRightDistance(sensorData.getRightDistance().intValue());
+                currentStatus.setBatteryLevel(sensorData.getBatteryLevel().intValue());
+                currentStatus.setSpeed(sensorData.getSpeed().intValue());
+                currentStatus.setTimestamp(sensorData.getTimestamp());
+            }
+        }
+
         return currentStatus;
     }
 
@@ -149,9 +264,45 @@ public class CarControlService {
     }
 
     /**
+     * =============== 新增：从硬件服务更新传感器数据 ===============
+     */
+    public void updateSensorDataFromHardware(com.intelligentcar.model.CarSensorData sensorData) {
+        if (sensorData != null) {
+            currentStatus.setFrontDistance(sensorData.getFrontDistance().intValue());
+            currentStatus.setLeftDistance(sensorData.getLeftDistance().intValue());
+            currentStatus.setRightDistance(sensorData.getRightDistance().intValue());
+            currentStatus.setBatteryLevel(sensorData.getBatteryLevel().intValue());
+            currentStatus.setSpeed(sensorData.getSpeed().intValue());
+
+            // 更新方向状态
+            if (sensorData.getCarStatus() != null) {
+                currentStatus.setDirection(sensorData.getCarStatus());
+            }
+
+            currentStatus.setTimestamp(sensorData.getTimestamp());
+        }
+    }
+
+    /**
      * 检查连接状态
      */
     public boolean isConnected() {
+        // =============== 修改：同时检查前端连接和硬件连接 ===============
+        boolean hardwareConnected = carHardwareService != null && carHardwareService.isConnected();
+        return isConnected || hardwareConnected;
+    }
+
+    /**
+     * =============== 新增：获取硬件连接状态 ===============
+     */
+    public boolean isHardwareConnected() {
+        return carHardwareService != null && carHardwareService.isConnected();
+    }
+
+    /**
+     * =============== 新增：获取前端连接状态 ===============
+     */
+    public boolean isWebSocketConnected() {
         return isConnected;
     }
 
@@ -160,5 +311,12 @@ public class CarControlService {
      */
     public int getActiveConnections() {
         return controlSessions.size();
+    }
+
+    /**
+     * =============== 新增：获取硬件服务 ===============
+     */
+    public CarHardwareService getCarHardwareService() {
+        return carHardwareService;
     }
 }

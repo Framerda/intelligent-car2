@@ -2,50 +2,47 @@
 package com.intelligentcar.controller;
 
 import org.springframework.web.bind.annotation.*;
-import org.springframework.http.ResponseEntity;
+
+import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.Map;
 
 @RestController
+@RequestMapping("/api/test")
 public class TestController {
 
-    /**
-     * 测试接口 - 健康检查
-     */
-    @GetMapping("/test")
-    public ResponseEntity<String> test() {
-        return ResponseEntity.ok("智能小车Web控制平台运行正常！");
+    @GetMapping("/status")
+    public Map<String, Object> getStatus() {
+        Map<String, Object> status = new HashMap<>();
+        status.put("status", "OK");
+        status.put("message", "智能小车控制平台运行正常");
+        status.put("timestamp", LocalDateTime.now());
+        status.put("mode", "SIMULATION");
+        return status;
     }
 
-    /**
-     * 系统信息接口
-     */
-    @GetMapping("/api/system/info")
-    public ResponseEntity<SystemInfo> getSystemInfo() {
-        SystemInfo info = new SystemInfo();
-        info.setAppName("智能小车控制平台");
-        info.setVersion("1.0.0");
-        info.setStatus("运行中");
-        info.setTimestamp(java.time.LocalDateTime.now().toString());
-        return ResponseEntity.ok(info);
+    @GetMapping("/sensors")
+    public Map<String, Object> getSensors() {
+        Map<String, Object> sensors = new HashMap<>();
+        sensors.put("frontDistance", 50 + Math.random() * 100);
+        sensors.put("leftDistance", 30 + Math.random() * 80);
+        sensors.put("rightDistance", 30 + Math.random() * 80);
+        sensors.put("batteryLevel", 60 + Math.random() * 40);
+        sensors.put("speed", Math.random() * 100);
+        sensors.put("temperature", 20 + Math.random() * 15);
+        sensors.put("carStatus", "IDLE");
+        sensors.put("timestamp", LocalDateTime.now());
+        return sensors;
     }
 
-    // 内部类用于返回系统信息
-    static class SystemInfo {
-        private String appName;
-        private String version;
-        private String status;
-        private String timestamp;
-
-        // Getter和Setter
-        public String getAppName() { return appName; }
-        public void setAppName(String appName) { this.appName = appName; }
-
-        public String getVersion() { return version; }
-        public void setVersion(String version) { this.version = version; }
-
-        public String getStatus() { return status; }
-        public void setStatus(String status) { this.status = status; }
-
-        public String getTimestamp() { return timestamp; }
-        public void setTimestamp(String timestamp) { this.timestamp = timestamp; }
+    @PostMapping("/control/{command}")
+    public Map<String, Object> controlCar(@PathVariable String command, @RequestBody(required = false) Map<String, Object> body) {
+        Map<String, Object> response = new HashMap<>();
+        response.put("status", "SUCCESS");
+        response.put("command", command);
+        response.put("message", "指令执行成功 (模拟模式)");
+        response.put("value", body != null ? body.get("value") : null);
+        response.put("timestamp", LocalDateTime.now());
+        return response;
     }
 }
